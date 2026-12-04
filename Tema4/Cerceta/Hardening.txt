@@ -1,0 +1,6 @@
+#Hardening en Windows#
+https://youtu.be/4a_7HjNrAXU
+
+
+#Hardening en Linux#
+https://youtu.be/B6EzSGcFfTE
