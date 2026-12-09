@@ -1,0 +1,262 @@
+# Guía: port de Windows con gba-recomp
+
+Guía para generar un port nativo de Windows de `witchxbullet_jam.gba` con
+`recomp.exe` y `gba-pack.exe` 
+
+---
+
+## Requisitos previos
+
+| ROM | `witchxbullet_jam.gba`, SHA-256 `49b2a0a6e59e499990f5bb04a64a6501044f31020550d2037bb35f0c71a5c754`  |
+| BIOS | `gba_bios.bin` (16 KB), SHA-256 `95e6c8a6c236ed8e2629bdb60bc75791434c4f08ca69ad2305e30ca3f3c29d1b` |
+| Herramientas | `recomp.exe`, `gba-pack.exe` y la carpeta `tcc\`, todo en la misma carpeta |
+| Compilador | TinyCC viene incluido y funciona, pero el juego va lento. Se recomienda clang (opcional)|
+
+
+Comprueba los hashes de la ROM y la BIOS:
+```
+certutil -hashfile witchxbullet_jam.gba SHA256
+certutil -hashfile gba_bios.bin SHA256
+```
+Si no coinciden con los de la tabla, el port no arrancará con esos archivos.
+
+
+
+#########################################################################
+				GUIA RAPIDA
+#########################################################################
+
+# Permitir a gba-pack.exe desde control de aplicaciones en configuraciones del sistema
+
+# probar el juego una vez para que se cree la cache
+.\recomp.exe play witchxbullet_jam.gba --bios gba_bios.bin
+
+# jugar el juego mientras se graban los controles
+.\recomp.exe play witchxbullet_jam.gba --bios gba_bios.bin --record-labels
+
+# exportar los controles 
+.\recomp.exe labels export witchxbullet_jam.gba witchxbullet_jam.labels.toml
+
+# crear el archivo pack.toml con la configuración recomendada
+(revisar el adjunto despues de guía rápida, importante que se guarde como UTF-8)
+
+# empaqutar con gba-pack
+.\gba-pack.exe build pack.toml --rom witchxbullet_jam.gba --bios gba_bios.bin --out dist --recomp "%CD%\recomp.exe"
+
+# añadir la extensión `.exe` (fallo del empaquetador)
+ren dist\witchxbullet-recomp\witchxbullet-recomp witchxbullet-recomp.exe
+
+# listo, solo queda añadir los archivos .bios y .gba a la carpeta dist para poder usar el ejecutable.
+
+
+#########################################################################
+			PEGAR EN pack.toml
+#########################################################################
+[package]
+name = "witchxbullet-recomp"
+version = "0.1.0"
+platforms = ["windows"]
+
+[image]
+rom-sha256  = "49b2a0a6e59e499990f5bb04a64a6501044f31020550d2037bb35f0c71a5c754"
+bios-sha256 = "95e6c8a6c236ed8e2629bdb60bc75791434c4f08ca69ad2305e30ca3f3c29d1b"
+
+[labels]
+file = "witchxbullet_jam.labels.toml"
+
+[runtime]
+menu = true
+enhanced-audio = true
+screen-sim = true
+engine-hle = "auto"
+interpreter = true        # false solo cuando la prueba automatica marque 0 fallback_steps
+
+[build]
+compiler = "clang"        # comentalo con # si no instalaste clang (usa TinyCC)
+
+[output]
+binary = true
+c-source = false
+#########################################################################
+
+
+
+
+
+
+
+
+
+---
+
+## Paso 1: permitir que Windows ejecute `gba-pack.exe`
+
+- Smart App Control bloquea `gba-pack.exe` porque no está firmado. El error es:
+  *"Una directiva de Control de aplicaciones bloqueó este archivo"*
+  (en Git Bash aparece como `Permission denied`).
+- **"Desbloquear" en Propiedades no sirve**: el archivo no tiene la marca de
+  descarga de internet.
+- Hay que ir a *Seguridad de Windows → Control de aplicaciones y navegador →
+  Configuración de Smart App Control → Desactivado*.
+- ⚠️ En muchas versiones de Windows 11, Smart App Control no se puede volver a
+  activar sin reinstalar el sistema.
+- Para comprobarlo, ejecuta `.\gba-pack.exe --help`. Si muestra la ayuda, ya funciona.
+
+
+## Paso 2: instalar clang (recomendado)
+
+```
+winget install LLVM.LLVM
+```
+
+Cierra y vuelve a abrir la terminal, y comprueba que `clang --version` responde.
+
+Con TinyCC el juego iba a 18.8 ms por frame, más lento que la velocidad
+normal (16.7 ms), y el log mostraba `DEGRADED`. No sirve `cl.exe` de Visual
+Studio: hace falta un `cc` "estilo POSIX", como clang o MinGW.
+
+## Paso 3: probar el juego
+
+```
+.\recomp.exe play witchxbullet_jam.gba --bios gba_bios.bin
+```
+
+La primera vez tarda porque está traduciendo el juego. Las siguientes usan la caché.
+
+## Paso 4: completar el mapa de funciones
+
+```
+.\recomp.exe play witchxbullet_jam.gba --bios gba_bios.bin --record-labels
+```
+
+- Juega todo lo que puedas: menús, todos los niveles, jefes, opciones, guardar y cargar.
+- Cada partida se suma a las anteriores, así que conviene repetirlo varias veces.
+
+Después exporta el mapa:
+
+```
+.\recomp.exe labels export witchxbullet_jam.gba witchxbullet_jam.labels.toml
+```
+
+Estado actual: 48 funciones. En la prueba automática el juego todavía tuvo que
+usar el intérprete en 66 pasos. Cuanto más juegues, más completo queda el mapa.
+El archivo solo contiene direcciones, no datos de la ROM, y sirve también
+para el port de Linux.
+
+## Paso 5: `pack.toml`
+
+Guárdalo en **UTF-8**. La vez anterior se guardó con otra codificación y los
+acentos salieron rotos. Lo más seguro es no poner acentos en los comentarios.
+
+```toml
+[package]
+name = "witchxbullet-recomp"
+version = "0.1.0"
+platforms = ["windows"]
+
+[image]
+rom-sha256  = "49b2a0a6e59e499990f5bb04a64a6501044f31020550d2037bb35f0c71a5c754"
+bios-sha256 = "95e6c8a6c236ed8e2629bdb60bc75791434c4f08ca69ad2305e30ca3f3c29d1b"
+
+[labels]
+file = "witchxbullet_jam.labels.toml"
+
+[runtime]
+menu = true
+enhanced-audio = true
+screen-sim = true
+engine-hle = "auto"
+interpreter = true        # false solo cuando la prueba automatica marque 0 fallback_steps
+
+[build]
+compiler = "clang"        # comentalo con # si no instalaste clang (usa TinyCC)
+
+[output]
+binary = true
+c-source = false
+```
+
+⚠️ Si pones `compiler = "clang"` y clang no está instalado, la compilación falla.
+
+## Paso 6: validar sin compilar
+
+```
+.\gba-pack.exe pack.toml --rom witchxbullet_jam.gba --bios gba_bios.bin
+```
+
+Comprueba que la ROM y la BIOS salen como `(verified)` y que aparece
+`plan validated`. Aunque diga "build pipeline not wired yet", el comando
+`build` del paso 7 sí funciona.
+
+## Paso 7: empaquetar
+
+En `cmd`:
+
+```
+.\gba-pack.exe build pack.toml --rom witchxbullet_jam.gba --bios gba_bios.bin --out dist --recomp "%CD%\recomp.exe"
+```
+
+En PowerShell, cambia `"%CD%\recomp.exe"` por `"$PWD\recomp.exe"`.
+
+- **`--rom` y `--bios` son obligatorios.** Sin ellos sale el error *"build needs --rom"*.
+- **`--recomp` también hace falta.** Sin él, el último paso falla con
+  *"El sistema no puede encontrar el archivo especificado (os error 2)"*.
+- Tarda unos minutos y pasa por tres etapas: traduce el juego, lo prueba solo
+  durante 7200 frames y arma el paquete.
+- Revisa la línea `fallback_steps:` del resultado. Si es 0, el mapa está
+  completo y puedes poner `interpreter = false`.
+- `--no-soak` se salta la prueba automática. Úsalo solo para pruebas rápidas,
+  no para la versión final.
+- Si vuelves a empaquetar, borra antes la carpeta `dist\witchxbullet-recomp`.
+
+## Paso 8: añadir la extensión `.exe` (fallo del empaquetador)
+
+El ejecutable sale como `witchxbullet-recomp`, sin extensión. Renómbralo cada
+vez que empaquetes:
+
+```
+ren dist\witchxbullet-recomp\witchxbullet-recomp witchxbullet-recomp.exe
+```
+
+## Paso 9: probar como lo haría un jugador
+
+1. Copia `dist\witchxbullet-recomp\` a otra carpeta, o mejor a otro PC.
+2. Pon al lado del `.exe` la ROM (con cualquier nombre; se identifica por su hash)
+   y la BIOS con el nombre `gba_bios.bin`.
+3. Ejecuta `witchxbullet-recomp.exe` desde una terminal para ver el log. Deberías ver:
+   - `boot: real BIOS (...)`
+   - `native translation: 28481 blocks (packaged)`
+   - `audio: 48000 Hz, 2 ch, F32`
+   - Si aparece `DEGRADED: ... ms/frame`, va lento. Usa clang (paso 2).
+
+## Paso 10: distribuir
+
+- Comprime **solo** el contenido de `dist\witchxbullet-recomp\`:
+  `witchxbullet-recomp.exe`, `translation.dll`, `recomp.pack.toml`,
+  `witchxbullet-recomp.ico`, `README.txt`, `LICENSE-MIT` y `LICENSE-APACHE`.
+- **Nunca incluyas la ROM ni la BIOS.** Cada jugador pone las suyas.
+- Quien lo descargue puede encontrarse el mismo bloqueo de Smart App Control,
+  porque el `.exe` y el `.dll` no están firmados. Avísalo en el README.
+
+---
+
+## Resumen rápido para volver a empaquetar (cmd)
+
+```
+.\recomp.exe labels export witchxbullet_jam.gba witchxbullet_jam.labels.toml
+rmdir /s /q dist\witchxbullet-recomp
+.\gba-pack.exe build pack.toml --rom witchxbullet_jam.gba --bios gba_bios.bin --out dist --recomp "%CD%\recomp.exe"
+ren dist\witchxbullet-recomp\witchxbullet-recomp witchxbullet-recomp.exe
+```
+
+## Problemas conocidos
+
+| Síntoma | Causa | Solución |
+|---|---|---|
+| `Una directiva de Control de aplicaciones bloqueó este archivo` | Smart App Control | Desactivarlo (paso 1) |
+| `build needs --rom` | Faltan argumentos | Añadir `--rom` y `--bios` |
+| `El sistema no puede encontrar el archivo especificado (os error 2)` al armar el paquete | No encuentra el runtime | Añadir `--recomp "<ruta>\recomp.exe"` |
+| El ejecutable sale sin `.exe` | Fallo del empaquetador | Renombrarlo (paso 8) |
+| `DEGRADED: 18.8 ms/frame` | TinyCC no optimiza el código | Instalar clang (paso 2) |
+| `fallback_steps` mayor que 0 | Al mapa le faltan funciones | Jugar más con `--record-labels` (paso 4) |
+| Acentos rotos en `pack.toml` | Archivo guardado sin UTF-8 | Guardarlo en UTF-8 o quitar los acentos |

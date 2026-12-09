@@ -1,0 +1,11 @@
+Toolkit v0.4 .Zip / .tar.gz
+https://github.com/JRickey/gba-recomp
+
+GBA Bios .Bin
+https://github.com/coolbho3k/emibios
+
+Archivo .GBA
+https://coffeepasta.itch.io/witchxbullet
+
+
+(!) Es importante tener en cuenta que el toolkit cuenta con diferentes versiones para sistemas operativos Windows y Linux, por lo que la descarga debe ser acorde al sistema sobre el cual se estará usando la herramienta, también es importante comprender que la herramienta debe ser ejecutada sobre el sistema operativo sobre el cual se realizara el port, de modo que aun no cuenta con la opción de recompilación cruzada sino solo host-only.

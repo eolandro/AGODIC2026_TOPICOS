@@ -1,0 +1,285 @@
+# Guía: port de Linux con gba-recomp (Ubuntu)
+
+Guía para generar un port nativo de Linux de `witchxbullet_jam.gba` en una
+computadora con **Ubuntu** (22.04 LTS o más reciente) con 'recomp.exe' y 'gba-pack.exe'.
+
+
+---
+
+## Requisitos previos
+
+| ROM | `witchxbullet_jam.gba`, SHA-256 `49b2a0a6e59e499990f5bb04a64a6501044f31020550d2037bb35f0c71a5c754` |
+| BIOS | `gba_bios.bin` (16 KB), SHA-256 `95e6c8a6c236ed8e2629bdb60bc75791434c4f08ca69ad2305e30ca3f3c29d1b` |
+| Mapa de funciones | `witchxbullet_jam.labels.toml`, el que exportaste en Windows (opcional, pero ahorra trabajo) |
+| Hardware | Una tarjeta gráfica con drivers de Vulkan, y espacio en disco para la compilación (Rust + caché, unos GB) |
+
+Copia la ROM, la BIOS y el mapa desde Windows con una memoria USB o por red, y
+ponlos en una carpeta de trabajo, por ejemplo `~/port`:
+
+```bash
+mkdir -p ~/port
+# copia aquí: witchxbullet_jam.gba, gba_bios.bin, witchxbullet_jam.labels.toml
+cd ~/port
+sha256sum witchxbullet_jam.gba gba_bios.bin
+```
+
+Si los hashes no coinciden con los de la tabla, el port no arrancará con esos archivos.
+
+---
+
+
+#########################################################################
+				GUIA RAPIDA
+#########################################################################
+
+# Juntar todos los elementos descargables de herramientas.txt en una carpeta
+(gba_bios.bin, witchxbullet_jam.gba)
+
+# probar el juego 
+./recomp play witchxbullet_jam.gba --bios gba_bios.bin
+
+# completar mapa de funciones (jugar grabando las funciones, por lo menos todos los botones y escenas que se deseen jugar despues)
+./recomp play witchxbullet_jam.gba --bios gba_bios.bin --record-labels
+
+# exportar mapa actualizado
+./recomp labels export witchxbullet_jam.gba witchxbullet_jam.labels.toml
+
+# crear archivo .toml y pegar contenido de configuración
+sudo nano pack.toml
+
+# validar sin compilar (revisar que tanto .gba como .bios tengan la leyenda verified)
+./gba-pack pack.toml --rom witchxbullet_jam.gba --bios gba_bios.bin
+
+# empaquetar
+rm -rf dist/witchxbullet-recomp
+./gba-pack build pack.toml --rom witchxbullet_jam.gba --bios gba_bios.bin \
+    --out dist --recomp "recomp"
+
+# el resultante se encuentra en la carpeta /dist, solo es encesario agregar los archivos .gba y .bios
+cd ~/.../dist y ya se puede usar el ejecutable.
+
+
+#########################################################################
+			PEGAR EN pack.toml
+#########################################################################
+Crea `~/port/pack.toml`:
+
+```toml
+[package]
+name = "witchxbullet-recomp"
+version = "0.1.0"
+platforms = ["linux"]
+
+[image]
+rom-sha256  = "49b2a0a6e59e499990f5bb04a64a6501044f31020550d2037bb35f0c71a5c754"
+bios-sha256 = "95e6c8a6c236ed8e2629bdb60bc75791434c4f08ca69ad2305e30ca3f3c29d1b"
+
+[labels]
+file = "witchxbullet_jam.labels.toml"
+
+[runtime]
+menu = true
+enhanced-audio = true
+screen-sim = true
+engine-hle = "auto"
+interpreter = true        # false solo cuando la prueba automatica marque 0 fallback_steps
+
+[build]
+compiler = "clang"        # o "gcc"
+
+[output]
+binary = true
+c-source = false
+```
+#########################################################################
+
+## Paso 1: probar el juego
+
+```bash
+cd ~/port
+./recomp play witchxbullet_jam.gba --bios gba_bios.bin
+```
+
+- La primera vez tarda porque está traduciendo el juego. La traducción se
+  guarda en `~/.cache/gba-recomp/`.
+- Fíjate en el log de la terminal:
+  - `boot: real BIOS (...)`: la BIOS se cargó bien.
+  - `DEGRADED: ... ms/frame`: va lento. Comprueba que el compilador sea clang o gcc, y no TinyCC.
+
+## Paso 2: completar el mapa de funciones
+
+Si traes el mapa de Windows, ponlo junto a la ROM con el nombre
+`witchxbullet_jam.labels.toml` y se carga automáticamente. Sirve en los dos
+sistemas porque solo contiene direcciones.
+
+Después juega grabando las funciones que falten:
+
+```bash
+./recomp play witchxbullet_jam.gba --bios gba_bios.bin --record-labels
+```
+
+- Juega todo lo que puedas: menús, todos los niveles, jefes, opciones, guardar y cargar.
+- Lo que se graba se guarda en `~/.config/gba-recomp/labels/`.
+- **Aunque traigas el mapa de Windows, juega un rato aquí.** La copia del
+  código que el juego carga en memoria (IWRAM) se graba en cada máquina, no
+  viaja dentro del mapa.
+
+Exporta el mapa actualizado:
+
+```bash
+./recomp labels export witchxbullet_jam.gba witchxbullet_jam.labels.toml
+```
+
+Copia ese archivo de vuelta a Windows para que los dos ports tengan la misma cobertura.
+
+## Paso 3: `pack.toml`
+
+Crea `~/port/pack.toml`:
+
+```toml
+[package]
+name = "witchxbullet-recomp"
+version = "0.1.0"
+platforms = ["linux"]
+
+[image]
+rom-sha256  = "49b2a0a6e59e499990f5bb04a64a6501044f31020550d2037bb35f0c71a5c754"
+bios-sha256 = "95e6c8a6c236ed8e2629bdb60bc75791434c4f08ca69ad2305e30ca3f3c29d1b"
+
+[labels]
+file = "witchxbullet_jam.labels.toml"
+
+[runtime]
+menu = true
+enhanced-audio = true
+screen-sim = true
+engine-hle = "auto"
+interpreter = true        # false solo cuando la prueba automatica marque 0 fallback_steps
+
+[build]
+compiler = "clang"        # o "gcc"
+
+[output]
+binary = true
+c-source = false
+```
+
+La diferencia con Windows es `platforms = ["linux"]`. En Ubuntu los editores
+guardan en UTF-8 por defecto, así que no hay problema con los acentos.
+
+## Paso 4: validar sin compilar
+
+```bash
+./gba-pack pack.toml --rom witchxbullet_jam.gba --bios gba_bios.bin
+```
+
+Comprueba que la ROM y la BIOS salen como `(verified)`, que el destino es
+`targets linux` y que aparece `plan validated`.
+
+## Paso 5: empaquetar
+
+```bash
+./rm -rf dist/witchxbullet-recomp
+./gba-pack build pack.toml --rom witchxbullet_jam.gba --bios gba_bios.bin \
+    --out dist --recomp "$HOME/gba-recomp/target/release/recomp"
+```
+
+- **`--rom` y `--bios` son obligatorios.**
+- **Pon siempre `--recomp` con la ruta completa.** En Windows, sin esta opción
+  el empaquetador fallaba al armar el paquete. Ponerla aquí también no hace daño.
+- Tarda unos minutos y pasa por tres etapas: traduce el juego, lo prueba solo
+  durante 7200 frames y arma el paquete.
+- Revisa la línea `fallback_steps:` del resultado. Si es 0, el mapa está
+  completo y puedes poner `interpreter = false`.
+- `--no-soak` se salta la prueba automática. Úsalo solo para pruebas rápidas.
+
+El resultado queda en `dist/witchxbullet-recomp/`:
+
+```
+witchxbullet-recomp        <- ejecutable (en Linux no lleva extensión, es lo correcto)
+translation.so             <- el juego traducido
+recomp.pack.toml           <- hashes de la ROM y la BIOS
+README.txt, LICENSE-MIT, LICENSE-APACHE, icono
+```
+
+🔎 Comprueba que el archivo de traducción sea `translation.so` y que el
+ejecutable tenga permiso de ejecución:
+
+```bash
+ls -l dist/witchxbullet-recomp/
+file dist/witchxbullet-recomp/*
+chmod +x dist/witchxbullet-recomp/witchxbullet-recomp   # solo si no lo tiene
+```
+
+## Paso 6: probar como lo haría un jugador
+
+```bash
+rm -rf ~/prueba-port && cp -r dist/witchxbullet-recomp ~/prueba-port
+cp witchxbullet_jam.gba gba_bios.bin ~/prueba-port/
+cd ~/prueba-port
+./witchxbullet-recomp
+```
+
+En el log deberías ver:
+
+- `boot: real BIOS (...)`
+- `native translation: ... blocks (packaged)`
+- `audio: 48000 Hz, 2 ch, F32`
+- Que **no** aparezca `DEGRADED`.
+
+Prueba también con el mando si vas a ofrecer soporte para él.
+
+## Paso 7: distribuir
+
+Comprime la carpeta con `tar` para que el ejecutable conserve su permiso de ejecución:
+
+```bash
+cd ~/port/dist
+tar czf witchxbullet-recomp-linux-x86_64.tar.gz witchxbullet-recomp
+```
+
+- **Nunca incluyas la ROM ni la BIOS.** Cada jugador pone las suyas.
+- **Compatibilidad entre distribuciones:** el ejecutable queda ligado a la
+  versión de glibc del sistema donde lo compilaste. Si lo compilas en Ubuntu
+  24.04, puede no arrancar en distribuciones más antiguas. Para llegar a más
+  gente, compílalo en la versión más antigua que quieras soportar, por ejemplo
+  Ubuntu 22.04.
+- Indica en el README que el jugador necesita drivers de Vulkan y audio
+  (ALSA o PipeWire/PulseAudio, que vienen en cualquier escritorio normal).
+
+---
+
+## Resumen rápido para volver a empaquetar
+
+```bash
+export PATH="$HOME/gba-recomp/target/release:$PATH"
+cd ~/port
+recomp labels export witchxbullet_jam.gba witchxbullet_jam.labels.toml
+rm -rf dist/witchxbullet-recomp
+gba-pack build pack.toml --rom witchxbullet_jam.gba --bios gba_bios.bin \
+    --out dist --recomp "$HOME/gba-recomp/target/release/recomp"
+cd dist && tar czf witchxbullet-recomp-linux-x86_64.tar.gz witchxbullet-recomp
+```
+
+## Problemas conocidos y posibles
+
+| Síntoma | Causa probable | Solución |
+|---|---|---|
+| `cargo: command not found` | Rust no está en el PATH | `source ~/.cargo/env` o abrir una terminal nueva |
+| Error de compilación sobre `alsa` o `alsa-sys` | Falta `libasound2-dev` | Instalarlo (paso 1) |
+| Error sobre `x11`, `xkbcommon` o `wayland` | Faltan cabeceras de ventana | Instalar `libx11-dev libxkbcommon-dev`; si pide Wayland, también `libwayland-dev` |
+| `recomp build` falla o `play` usa solo el intérprete | No hay compilador de C en el PATH | Instalar `build-essential` y comprobar `cc --version` |
+| `build needs --rom` | Faltan argumentos | Añadir `--rom` y `--bios` |
+| `No such file or directory (os error 2)` al armar el paquete | No encuentra el runtime | Añadir `--recomp` con la ruta completa |
+| `DEGRADED: ... ms/frame` | Compilación sin optimizar o PC lento | Usar `cargo build --release` y clang o gcc |
+| La ventana abre pero sin aceleración o con colores planos | Faltan drivers de Vulkan | Instalar `mesa-vulkan-drivers` o el driver de NVIDIA |
+| No hay sonido | Sin dispositivo de audio | Comprobar la salida de audio del sistema |
+| `Permission denied` al ejecutar el port | Se perdió el permiso al copiarlo | `chmod +x witchxbullet-recomp` y distribuir con `tar` |
+| `GLIBC_2.xx not found` en otra PC | Se compiló en un Ubuntu más nuevo | Compilar en una versión más antigua (paso 10) |
+| `fallback_steps` mayor que 0 | Al mapa le faltan funciones | Jugar más con `--record-labels` (paso 5) |
+
+
+
+
+
+
