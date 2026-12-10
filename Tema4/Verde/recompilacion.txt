@@ -1,0 +1,8 @@
+Link al enlace del repositorio
+- https://github.com/AnibalZarate117/tmc_recomp.git
+
+Prueba del recomp en Linux (Arch)
+- https://youtu.be/1Sz2kvPJLM4
+
+Prueba del recomp en Windows
+- https://youtu.be/sA5ROtRC3og
