@@ -1,0 +1,8 @@
+Video de hardening en Linux
+- https://drive.google.com/drive/folders/1CT5tj9B69CkTHxPpU0FYfZdoK9WzHraz?usp=sharing
+
+Evidencia de hardening en windows
+Video
+- https://youtu.be/4jMQL4jqzQw?si=C2kT2nm_UvJKV1_l
+Manual
+- https://drive.google.com/drive/folders/1aVLKxK1Gp854G7-0-39ioJ8Ha1T1TNX5?usp=sharing
