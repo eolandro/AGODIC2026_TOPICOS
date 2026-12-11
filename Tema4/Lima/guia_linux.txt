@@ -1,30 +1,47 @@
 # Guía: port de Linux con gba-recomp (Ubuntu)
 
 Guía para generar un port nativo de Linux de `witchxbullet_jam.gba` en una
-computadora con **Ubuntu** (22.04 LTS o más reciente) con 'recomp.exe' y 'gba-pack.exe'.
+computadora con **Ubuntu** (22.04 LTS o más reciente) con las herramientas 'recomp.exe' y 'gba-pack.exe'.
 
 
 ---
 
 ## Requisitos previos
 
+
+!! Debes descargar todas las herramientas que se encuentran dentro del documento herramientas.txt
+el perteneciente a la rom se descarga desde itch.io (solo existe una opcion .gba), mientras que el 
+gba_bios.bin se encuentra dentro de al web en su github correspondiente en el apartado de releases con la version 
+0.2.2 y el toolkit de Jrickey se descarga desde github en la web en el apartado de releases para la version v0.4
+
+
 | ROM | `witchxbullet_jam.gba`, SHA-256 `49b2a0a6e59e499990f5bb04a64a6501044f31020550d2037bb35f0c71a5c754` |
 | BIOS | `gba_bios.bin` (16 KB), SHA-256 `95e6c8a6c236ed8e2629bdb60bc75791434c4f08ca69ad2305e30ca3f3c29d1b` |
 | Mapa de funciones | `witchxbullet_jam.labels.toml`, el que exportaste en Windows (opcional, pero ahorra trabajo) |
-| Hardware | Una tarjeta gráfica con drivers de Vulkan, y espacio en disco para la compilación (Rust + caché, unos GB) |
+(El labels.toml se crea dentro de la guia a continuacion, sin embargo si ya lo tienes puedes exportarlo para trabajarlo en Windows y Linux)
+| Hardware | Una tarjeta gráfica con drivers de Vulkan, y espacio en disco para la compilación |
 
-Copia la ROM, la BIOS y el mapa desde Windows con una memoria USB o por red, y
-ponlos en una carpeta de trabajo, por ejemplo `~/port`:
+Copia la ROM, la BIOS y el mapa desde Windows con una memoria USB (si es que ya lo creaste o te lo dieron) o por red, y
+ponlos en una carpeta de trabajo, por ejemplo `~/gba-recomp`:
 
 ```bash
-mkdir -p ~/port
+# Descomprime el archivo tar.gz de la herramienta descargado desde la web en github,
+# de preferencia hazlo en el directorio de escritorio para que la ruta no sea larga 
+
+#renombra la carpeta a gba-recomp para hacer mas sencillo el trabajo
+
+# dentro de la carpeta copia los archivos .gba y .bios que descargaste desde las rutas
+# que se encuentran en el archivo herramientas.txt
 # copia aquí: witchxbullet_jam.gba, gba_bios.bin, witchxbullet_jam.labels.toml
-cd ~/port
+
+# muevete a la carpeta de gba-recomp para empezar a trabajar
+cd ~/gba-recomp
+
+# opcional puedes revisar el sha256 y compararlos para revisar que los archivos descargados sean los
+# mismos que se necesita para trabajar (al inicio se observan los sha)
 sha256sum witchxbullet_jam.gba gba_bios.bin
 ```
-
 Si los hashes no coinciden con los de la tabla, el port no arrancará con esos archivos.
-
 ---
 
 
@@ -35,22 +52,22 @@ Si los hashes no coinciden con los de la tabla, el port no arrancará con esos a
 # Juntar todos los elementos descargables de herramientas.txt en una carpeta
 (gba_bios.bin, witchxbullet_jam.gba)
 
-# probar el juego 
+# probar el juego (tarda un poco la primera vez, esta cargando la cache para hacerlo rapido las siguientes veces)
 ./recomp play witchxbullet_jam.gba --bios gba_bios.bin
 
 # completar mapa de funciones (jugar grabando las funciones, por lo menos todos los botones y escenas que se deseen jugar despues)
 ./recomp play witchxbullet_jam.gba --bios gba_bios.bin --record-labels
 
-# exportar mapa actualizado
+# exportar mapa actualizado 
 ./recomp labels export witchxbullet_jam.gba witchxbullet_jam.labels.toml
 
-# crear archivo .toml y pegar contenido de configuración
+# crear archivo .toml y pegar contenido de configuración (el contenido de configuracion se muestra debajo de la guia rapida)
 sudo nano pack.toml
 
-# validar sin compilar (revisar que tanto .gba como .bios tengan la leyenda verified)
+# validar sin compilar (revisar que tanto .gba como .bios tengan la leyenda verified, una vez se confirma esta listo para empaquetar con el siguiente paso)
 ./gba-pack pack.toml --rom witchxbullet_jam.gba --bios gba_bios.bin
 
-# empaquetar
+# empaquetar, el primer paso borra la carpeta en caso de que se requiera volver a hacer y lo siguiente de ./gba-pack empaqueta
 rm -rf dist/witchxbullet-recomp
 ./gba-pack build pack.toml --rom witchxbullet_jam.gba --bios gba_bios.bin \
     --out dist --recomp "recomp"
